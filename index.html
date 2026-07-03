@@ -1,0 +1,1477 @@
+<html lang="zh-CN"><head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>合同回款看板 · 进度不含往年</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500;600;700&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js">
+    </script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js">
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f5f8fe;
+            padding: 12px 8px;
+            color: #1e2f41;
+            -webkit-text-size-adjust: 100%;
+        }
+        input,
+        button {
+            touch-action: manipulation;
+        }
+        .dashboard {
+            max-width: 100%;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            gap: 6px;
+        }
+        .header h1 {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #1E3C72, #2A5298);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .refresh-tip {
+            font-size: 11px;
+            color: #5e748e;
+            background: rgba(255, 255, 255, 0.6);
+            padding: 4px 10px;
+            border-radius: 30px;
+            white-space: nowrap;
+        }
+
+        .upload-area {
+            background: white;
+            border-radius: 20px;
+            border: 1px solid #eef2f9;
+            padding: 8px 12px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 16px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+        }
+        .upload-label {
+            background: #2A5298;
+            color: white;
+            padding: 10px 14px;
+            min-height: 44px;
+            border-radius: 40px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border: none;
+            transition: 0.2s;
+            flex-shrink: 0;
+        }
+        .upload-label:hover {
+            background: #1e3a6b;
+        }
+        .upload-label.export-btn {
+            background: #28a47e;
+        }
+        .upload-label.export-btn:hover {
+            background: #1d8a69;
+        }
+        .file-info {
+            font-size: 11px;
+            color: #5e748e;
+            flex: 1;
+            min-width: 100px;
+            word-break: break-all;
+        }
+
+        .debug-section {
+            background: #f8faff;
+            border-radius: 16px;
+            border: 1px solid #dde6f5;
+            padding: 12px;
+            margin-top: 12px;
+            font-size: 11px;
+            overflow-x: auto;
+        }
+        .debug-section pre {
+            background: #f0f4ff;
+            padding: 10px;
+            border-radius: 12px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 10px;
+        }
+
+        .overview-card {
+            background: linear-gradient(135deg, #1a2f4e, #1e3a5f);
+            border-radius: 24px;
+            padding: 18px 16px;
+            margin-bottom: 20px;
+            color: white;
+        }
+        .overview-title {
+            font-size: 15px;
+            opacity: 0.9;
+            margin-bottom: 12px;
+        }
+        .overview-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+        }
+        .overview-item {
+            flex: 1;
+            min-width: 100px;
+        }
+        .overview-label {
+            font-size: 11px;
+            opacity: 0.7;
+            margin-bottom: 2px;
+        }
+        .overview-number {
+            font-size: 20px;
+            font-weight: 800;
+            letter-spacing: -0.3px;
+        }
+        .progress-container {
+            flex: 2;
+            min-width: 140px;
+        }
+        .progress-bar-bg {
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 40px;
+            height: 8px;
+            margin: 6px 0 4px;
+        }
+        .progress-fill {
+            background: #ffd966;
+            width: 0%;
+            height: 100%;
+            border-radius: 40px;
+        }
+        .completion-text {
+            font-size: 18px;
+            font-weight: 800;
+            color: #ffd966;
+        }
+        .small-note {
+            font-size: 9px;
+            opacity: 0.7;
+        }
+
+        .chart-card {
+            background: white;
+            border-radius: 20px;
+            padding: 12px;
+            margin-bottom: 14px;
+            border: 1px solid #eef2f9;
+        }
+        .chart-card h3 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            border-left: 3px solid #2A5298;
+            padding-left: 10px;
+        }
+        .chart-container {
+            position: relative;
+            height: 200px;
+            width: 100%;
+        }
+
+        .project-block {
+            margin-bottom: 24px;
+        }
+        .card {
+            background: white;
+            border-radius: 20px;
+            border: 1px solid #eef2f9;
+            overflow: hidden;
+            margin-bottom: 0;
+        }
+        .card-header {
+            padding: 12px 16px 8px;
+            border-bottom: 1px solid #eef2f8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .project-name {
+            font-size: 16px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .project-name i {
+            font-size: 18px;
+            color: #2A5298;
+        }
+        .badge-count {
+            background: #f0f4fe;
+            border-radius: 40px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #2A5298;
+            white-space: nowrap;
+        }
+        .stats-body {
+            padding: 12px 16px 16px;
+        }
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-bottom: 1px dashed #eef3fc;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #5e748e;
+            font-weight: 500;
+        }
+        .stat-number {
+            font-size: 15px;
+            font-weight: 700;
+            color: #1f3a5f;
+        }
+        .refund-approved {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            flex-wrap: wrap;
+            gap: 4px;
+        }
+        .refund {
+            color: #c2410c;
+            font-weight: 600;
+            font-size: 12px;
+        }
+        .approved {
+            color: #15803d;
+            font-weight: 600;
+            font-size: 12px;
+        }
+
+        .sub-detail {
+            background: #f9fbfe;
+            border-radius: 16px;
+            padding: 10px 12px;
+            margin-top: 10px;
+            border: 1px solid #eef2f9;
+        }
+        .sub-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: #2c3f5c;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .sub-card-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .sub-item-card {
+            background: white;
+            border-radius: 12px;
+            padding: 6px 10px;
+            flex: 1 1 auto;
+            min-width: 80px;
+            border: 1px solid #eef2f9;
+        }
+        .sub-item-name {
+            font-size: 11px;
+            font-weight: 600;
+            color: #2A5298;
+            margin-bottom: 4px;
+        }
+        .sub-item-stats {
+            display: flex;
+            justify-content: space-between;
+            font-size: 9px;
+            color: #1f3a5f;
+            margin-top: 2px;
+        }
+        .sub-item-stats span:first-child {
+            font-weight: 500;
+            color: #5e748e;
+        }
+        .sub-item-stats span:last-child {
+            font-weight: 700;
+        }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            background: white;
+            border-radius: 16px;
+            border: 1px solid #eef2fa;
+            margin-top: 12px;
+            -webkit-overflow-scrolling: touch;
+            padding: 4px 0;
+        }
+        .table-wrapper::before {
+            content: '👈 左右滑动查看表格';
+            display: block;
+            font-size: 10px;
+            color: #a0b3cc;
+            padding: 4px 12px 0;
+            text-align: right;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            min-width: 600px;
+        }
+        th,
+        td {
+            padding: 8px 10px;
+            text-align: left;
+            border-bottom: 1px solid #f0f5fc;
+            white-space: nowrap;
+        }
+        th {
+            background: #fafcff;
+            font-weight: 600;
+            font-size: 10px;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 10px;
+            color: #7c8ba0;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 14px;
+        }
+
+        /* ========== 手机深度适配 ========== */
+        @media (max-width: 600px) {
+            body {
+                padding: 8px 4px;
+            }
+            .header h1 {
+                font-size: 17px;
+            }
+            .upload-area {
+                padding: 6px 10px;
+                gap: 6px;
+            }
+            .upload-label {
+                font-size: 11px;
+                padding: 8px 12px;
+                min-height: 40px;
+            }
+            .overview-card {
+                padding: 14px 12px;
+            }
+            .overview-number {
+                font-size: 17px;
+            }
+            .completion-text {
+                font-size: 16px;
+            }
+            .chart-container {
+                height: 160px;
+            }
+            .chart-card {
+                padding: 10px;
+            }
+            .chart-card h3 {
+                font-size: 13px;
+                padding-left: 8px;
+            }
+            .card-header {
+                padding: 10px 12px 6px;
+            }
+            .project-name {
+                font-size: 14px;
+            }
+            .stats-body {
+                padding: 10px 12px 12px;
+            }
+            .stat-number {
+                font-size: 14px;
+            }
+            .sub-item-card {
+                min-width: 70px;
+                padding: 5px 8px;
+            }
+        }
+
+        @media (max-width: 420px) {
+            .overview-stats {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 6px;
+            }
+            .overview-item {
+                min-width: unset;
+            }
+            .overview-item:last-child {
+                grid-column: 1;
+            }
+            .progress-container {
+                min-width: unset;
+            }
+            .sub-card-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .sub-item-card {
+                min-width: unset;
+            }
+            .header h1 {
+                font-size: 15px;
+            }
+            .refresh-tip {
+                font-size: 9px;
+                padding: 2px 8px;
+            }
+            .upload-label {
+                font-size: 10px;
+                padding: 6px 10px;
+                min-height: 36px;
+            }
+            .file-info {
+                font-size: 10px;
+                min-width: 60px;
+            }
+            .table-wrapper::before {
+                font-size: 9px;
+            }
+            table {
+                font-size: 10px;
+                min-width: 500px;
+            }
+            th,
+            td {
+                padding: 5px 6px;
+            }
+            .footer {
+                font-size: 9px;
+                padding-top: 10px;
+            }
+            .overview-number {
+                font-size: 15px;
+            }
+            .completion-text {
+                font-size: 14px;
+            }
+            .chart-container {
+                height: 140px;
+            }
+        }
+
+        /* 超大屏手机 / 小平板 横向优化 */
+        @media (min-width: 421px) and (max-width: 768px) {
+            .overview-stats {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px 12px;
+            }
+            .overview-item:last-child {
+                grid-column: 1 / -1;
+            }
+            .sub-card-grid {
+                grid-template-columns: 1fr 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="header">
+            <h1><i class="fas fa-chart-line"></i> 合同回款看板</h1>
+            <span class="refresh-tip"><i class="fas fa-sync-alt"></i> 上传即更新</span>
+        </div>
+
+        <div class="upload-area">
+            <label class="upload-label" for="excelInput"><i class="fas fa-upload"></i> 上传Excel</label>
+            <input type="file" id="excelInput" accept=".xlsx,.xls" style="display: none;">
+            <button id="exportBtn" class="upload-label export-btn"><i class="fas fa-download"></i> 导出HTML</button>
+            <div class="file-info" id="fileStatus"><i class="fas fa-check-circle"></i> 已同步: 1-6月合同回款明细.xlsx (230 条记录)</div>
+        </div>
+
+        <div id="debugContainer" class="debug-section" style="display: block;"><pre>📋 读取工作表: 1-6月
+📊 识别到的表头: 序号 | 合同编号 | 所属地 | 所属地 | 客户名称 | 介绍人 | 项目大类 | 服务项目 | 合同金额（元） | 销售 | 回款金额（元） | 回款日期 | 待回款 | 状态 | 退款金额 | 是否关联往年合同 | 备注
+🔍 列索引: 项目大类=6, 回款金额=10, 回款日期=11, 状态=13, 是否关联往年合同=15
+✅ 有效数据行数: 230，跳过 23 行
+
+📌 前20行解析结果 (项目 | 回款金额 | 解析后日期 | 是否往年 | 退款):
+1. 香港进修移民 | 38000 | 2026-01-02 |  | 0
+2. 海外移民项目 | 100000 | 2026-01-03 | 是 | 0
+3. 香港投资移民 | 198000 | 2026-01-04 |  | 0
+4. 香港企业服务 | 1590 | 2026-01-05 |  | 0
+5. 香港专才移民 | 80000 | 2026-01-07 |  | 0
+6. 香港投资移民 | 190000 | 2026-01-07 |  | 0
+7. 香港企业服务 | 20800 | 2026-01-08 |  | 0
+8. 香港企业服务 | 19800 | 2026-01-08 |  | 0
+9. 香港投资移民 | 183000 | 2026-01-12 |  | 0
+10. 香港企业服务 | 20800 | 2026-01-12 |  | 0
+11. 香港续签永居 | 20000 | 2026-01-12 |  | 0
+12. 香港高才移民 | 36000 | 2026-01-15 |  | 0
+13. 香港企业服务 | 7000 | 2026-01-15 |  | 0
+14. 香港企业服务 | 800 | 2026-01-15 |  | 0
+15. 香港续签永居 | 10000 | 2026-01-16 |  | 0
+16. 海外移民项目 | 146179.4 | 2026-01-16 |  | 0
+17. 香港进修移民 | 50000 | 2026-01-16 |  | 50000
+18. 香港进修移民 | 38000 | 2026-01-20 |  | 0
+19. 香港高才移民 | 36000 | 2026-01-20 |  | 0
+20. 香港进修移民 | 100000 | 2026-01-23 |  | 0
+</pre></div>
+
+        <!-- 总览卡片 -->
+        <div id="overviewCard" class="overview-card">
+            <div class="overview-title"><i class="fas fa-chart-pie"></i> 年度目标追踪（不含往年）</div>
+            <div class="overview-stats">
+                <div class="overview-item"><div class="overview-label">🎯 年度总回款目标</div><div class="overview-number">¥ 25,000,000</div></div>
+                <div class="overview-item"><div class="overview-label">💰 今年新合同净回款</div><div class="overview-number" id="totalReceivedDisplay">¥ 12,033,067.4</div><div class="small-note">已扣退款</div></div>
+                <div class="overview-item"><div class="overview-label">📜 往年合同回款</div><div class="overview-number" id="tailReceivedDisplay">¥ 820,524</div></div>
+                <div class="overview-item"><div class="overview-label">💸 新签合同退款</div><div class="overview-number" id="totalRefundDisplay">¥ 137,713</div><div class="small-note">仅2026年新签</div></div>
+                <div class="progress-container overview-item"><div class="overview-label">📈 今年新合同完成进度</div><div class="progress-bar-bg"><div class="progress-fill" id="progressFill" style="width: 48.1323%;"></div></div><div><span class="completion-text" id="completionRate">48.13%</span></div></div>
+            </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 14px;">
+            <div class="chart-card" style="flex: 1; min-width: 260px;">
+                <h3><i class="fas fa-chart-bar"></i> 月度回款趋势（净回款）</h3>
+                <div class="chart-container"><canvas id="monthlyBarChart" style="box-sizing: border-box; display: block; height: 200px; width: 797px;" width="901" height="225"></canvas></div>
+            </div>
+            <div class="chart-card" style="flex: 1; min-width: 260px;">
+                <h3><i class="fas fa-chart-pie"></i> 项目净回款占比</h3>
+                <div class="chart-container"><canvas id="projectPieChart" style="box-sizing: border-box; display: block; height: 200px; width: 797px;" width="901" height="225"></canvas></div>
+            </div>
+        </div>
+
+        <div id="overseasBlock" class="project-block">
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="project-name"><i class="fas fa-folder-open"></i> 海外移民项目</div>
+                                <div class="badge-count">新签 10 单</div>
+                            </div>
+                            <div class="stats-body">
+                                <div class="stat-row"><span class="stat-label">当年签约金额</span><span class="stat-number">¥ 3,127,809.6</span></div>
+                                <div class="stat-row"><span class="stat-label">净回款金额</span><span class="stat-number">¥ 1,200,976.4</span></div>
+                                <div class="stat-row"><span class="stat-label">往年合同回款</span><span class="stat-number">¥ 130,000</span></div>
+                                <div class="stat-row"><span class="stat-label">退款金额</span><span class="stat-number">¥ 0</span></div>
+                                <div class="refund-approved">
+                                    <span class="refund">退单 0</span>
+                                    <span class="approved">获批 1</span>
+                                </div>
+                            </div>
+                        </div>
+                    
+                        <div class="sub-detail">
+                            <div class="sub-title"><i class="fas fa-th-large"></i> 海外移民子类明细</div>
+                            <div class="sub-card-grid">
+                                
+                                        <div class="sub-item-card">
+                                            <div class="sub-item-name">圣基茨</div>
+                                            <div class="sub-item-stats">
+                                                <span>新签单数</span>
+                                                <span>2</span>
+                                            </div>
+                                            <div class="sub-item-stats">
+                                                <span>净回款</span>
+                                                <span>¥ 163,989.4</span>
+                                            </div>
+                                        </div>
+                                    
+                                        <div class="sub-item-card">
+                                            <div class="sub-item-name">葡萄牙</div>
+                                            <div class="sub-item-stats">
+                                                <span>新签单数</span>
+                                                <span>1</span>
+                                            </div>
+                                            <div class="sub-item-stats">
+                                                <span>净回款</span>
+                                                <span>¥ 44,630</span>
+                                            </div>
+                                        </div>
+                                    
+                                        <div class="sub-item-card">
+                                            <div class="sub-item-name">土耳其</div>
+                                            <div class="sub-item-stats">
+                                                <span>新签单数</span>
+                                                <span>2</span>
+                                            </div>
+                                            <div class="sub-item-stats">
+                                                <span>净回款</span>
+                                                <span>¥ 57,025</span>
+                                            </div>
+                                        </div>
+                                    
+                                        <div class="sub-item-card">
+                                            <div class="sub-item-name">瓦努阿图</div>
+                                            <div class="sub-item-stats">
+                                                <span>新签单数</span>
+                                                <span>2</span>
+                                            </div>
+                                            <div class="sub-item-stats">
+                                                <span>净回款</span>
+                                                <span>¥ 34,812</span>
+                                            </div>
+                                        </div>
+                                    
+                                        <div class="sub-item-card">
+                                            <div class="sub-item-name">土耳其基金</div>
+                                            <div class="sub-item-stats">
+                                                <span>新签单数</span>
+                                                <span>1</span>
+                                            </div>
+                                            <div class="sub-item-stats">
+                                                <span>净回款</span>
+                                                <span>¥ 189,357</span>
+                                            </div>
+                                        </div>
+                                    
+                                        <div class="sub-item-card">
+                                            <div class="sub-item-name">泰国精英签证</div>
+                                            <div class="sub-item-stats">
+                                                <span>新签单数</span>
+                                                <span>1</span>
+                                            </div>
+                                            <div class="sub-item-stats">
+                                                <span>净回款</span>
+                                                <span>¥ 20,000</span>
+                                            </div>
+                                        </div>
+                                    
+                                        <div class="sub-item-card">
+                                            <div class="sub-item-name">新加坡自雇</div>
+                                            <div class="sub-item-stats">
+                                                <span>新签单数</span>
+                                                <span>1</span>
+                                            </div>
+                                            <div class="sub-item-stats">
+                                                <span>净回款</span>
+                                                <span>¥ 17,398</span>
+                                            </div>
+                                        </div>
+                                    
+                            </div>
+                        </div>
+                    </div>
+        <div id="hkInvestmentBlock" class="project-block">
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="project-name"><i class="fas fa-folder-open"></i> 香港投资移民</div>
+                                <div class="badge-count">新签 41 单</div>
+                            </div>
+                            <div class="stats-body">
+                                <div class="stat-row"><span class="stat-label">当年签约金额</span><span class="stat-number">¥ 7,504,000</span></div>
+                                <div class="stat-row"><span class="stat-label">净回款金额</span><span class="stat-number">¥ 7,353,724</span></div>
+                                <div class="stat-row"><span class="stat-label">往年合同回款</span><span class="stat-number">¥ 456,324</span></div>
+                                <div class="stat-row"><span class="stat-label">退款金额</span><span class="stat-number">¥ 0</span></div>
+                                <div class="refund-approved">
+                                    <span class="refund">退单 0</span>
+                                    <span class="approved">获批 13</span>
+                                </div>
+                            </div>
+                        </div>
+                    
+                        <div class="sub-detail">
+                            <div class="sub-title"><i class="fas fa-th-large"></i> 香港投资移民子类明细</div>
+                            <div class="sub-card-grid">
+                                
+                                        <div class="sub-item-card">
+                                            <div class="sub-item-name">马税</div>
+                                            <div class="sub-item-stats">
+                                                <span>新签单数</span>
+                                                <span>1</span>
+                                            </div>
+                                            <div class="sub-item-stats">
+                                                <span>净回款</span>
+                                                <span>¥ 20,000</span>
+                                            </div>
+                                        </div>
+                                    
+                                        <div class="sub-item-card">
+                                            <div class="sub-item-name">几内亚比绍</div>
+                                            <div class="sub-item-stats">
+                                                <span>新签单数</span>
+                                                <span>1</span>
+                                            </div>
+                                            <div class="sub-item-stats">
+                                                <span>净回款</span>
+                                                <span>¥ 50,000</span>
+                                            </div>
+                                        </div>
+                                    
+                            </div>
+                        </div>
+                    </div>
+        <div id="cardsContainer" class="kpi-grid">
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="project-name"><i class="fas fa-folder-open"></i> 香港专才移民</div>
+                                <div class="badge-count">新签 6 单</div>
+                            </div>
+                            <div class="stats-body">
+                                <div class="stat-row"><span class="stat-label">当年签约金额</span><span class="stat-number">¥ 340,000</span></div>
+                                <div class="stat-row"><span class="stat-label">净回款金额</span><span class="stat-number">¥ 340,000</span></div>
+                                <div class="stat-row"><span class="stat-label">往年合同回款</span><span class="stat-number">¥ 0</span></div>
+                                <div class="stat-row"><span class="stat-label">退款金额</span><span class="stat-number">¥ 0</span></div>
+                                <div class="refund-approved">
+                                    <span class="refund">退单 0</span>
+                                    <span class="approved">获批 0</span>
+                                </div>
+                            </div>
+                        </div>
+                    
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="project-name"><i class="fas fa-folder-open"></i> 香港企业服务</div>
+                                <div class="badge-count">新签 55 单</div>
+                            </div>
+                            <div class="stats-body">
+                                <div class="stat-row"><span class="stat-label">当年签约金额</span><span class="stat-number">¥ 580,661</span></div>
+                                <div class="stat-row"><span class="stat-label">净回款金额</span><span class="stat-number">¥ 557,343</span></div>
+                                <div class="stat-row"><span class="stat-label">往年合同回款</span><span class="stat-number">¥ 14,200</span></div>
+                                <div class="stat-row"><span class="stat-label">退款金额</span><span class="stat-number">¥ 12,213</span></div>
+                                <div class="refund-approved">
+                                    <span class="refund">退单 1</span>
+                                    <span class="approved">获批 35</span>
+                                </div>
+                            </div>
+                        </div>
+                    
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="project-name"><i class="fas fa-folder-open"></i> 香港优才移民</div>
+                                <div class="badge-count">新签 3 单</div>
+                            </div>
+                            <div class="stats-body">
+                                <div class="stat-row"><span class="stat-label">当年签约金额</span><span class="stat-number">¥ 108,000</span></div>
+                                <div class="stat-row"><span class="stat-label">净回款金额</span><span class="stat-number">¥ 108,000</span></div>
+                                <div class="stat-row"><span class="stat-label">往年合同回款</span><span class="stat-number">¥ 0</span></div>
+                                <div class="stat-row"><span class="stat-label">退款金额</span><span class="stat-number">¥ 0</span></div>
+                                <div class="refund-approved">
+                                    <span class="refund">退单 0</span>
+                                    <span class="approved">获批 0</span>
+                                </div>
+                            </div>
+                        </div>
+                    
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="project-name"><i class="fas fa-folder-open"></i> 香港续签永居</div>
+                                <div class="badge-count">新签 18 单</div>
+                            </div>
+                            <div class="stats-body">
+                                <div class="stat-row"><span class="stat-label">当年签约金额</span><span class="stat-number">¥ 209,000</span></div>
+                                <div class="stat-row"><span class="stat-label">净回款金额</span><span class="stat-number">¥ 209,000</span></div>
+                                <div class="stat-row"><span class="stat-label">往年合同回款</span><span class="stat-number">¥ 0</span></div>
+                                <div class="stat-row"><span class="stat-label">退款金额</span><span class="stat-number">¥ 0</span></div>
+                                <div class="refund-approved">
+                                    <span class="refund">退单 0</span>
+                                    <span class="approved">获批 5</span>
+                                </div>
+                            </div>
+                        </div>
+                    
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="project-name"><i class="fas fa-folder-open"></i> 香港进修移民</div>
+                                <div class="badge-count">新签 26 单</div>
+                            </div>
+                            <div class="stats-body">
+                                <div class="stat-row"><span class="stat-label">当年签约金额</span><span class="stat-number">¥ 1,629,048</span></div>
+                                <div class="stat-row"><span class="stat-label">净回款金额</span><span class="stat-number">¥ 1,653,548</span></div>
+                                <div class="stat-row"><span class="stat-label">往年合同回款</span><span class="stat-number">¥ 220,000</span></div>
+                                <div class="stat-row"><span class="stat-label">退款金额</span><span class="stat-number">¥ 125,500</span></div>
+                                <div class="refund-approved">
+                                    <span class="refund">退单 3</span>
+                                    <span class="approved">获批 18</span>
+                                </div>
+                            </div>
+                        </div>
+                    
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="project-name"><i class="fas fa-folder-open"></i> 香港高才移民</div>
+                                <div class="badge-count">新签 50 单</div>
+                            </div>
+                            <div class="stats-body">
+                                <div class="stat-row"><span class="stat-label">当年签约金额</span><span class="stat-number">¥ 1,439,000</span></div>
+                                <div class="stat-row"><span class="stat-label">净回款金额</span><span class="stat-number">¥ 1,431,000</span></div>
+                                <div class="stat-row"><span class="stat-label">往年合同回款</span><span class="stat-number">¥ 0</span></div>
+                                <div class="stat-row"><span class="stat-label">退款金额</span><span class="stat-number">¥ 0</span></div>
+                                <div class="refund-approved">
+                                    <span class="refund">退单 0</span>
+                                    <span class="approved">获批 23</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+        <div class="table-wrapper">
+            <table id="dataTable">
+                <thead>
+                    <tr>
+                        <th>项目类型</th>
+                        <th>当年签约单数</th>
+                        <th>当年签约金额(元)</th>
+                        <th>净回款金额(元)</th>
+                        <th>往年合同回款(元)</th>
+                        <th>退款金额(元)</th>
+                        <th>退单数</th>
+                        <th>获批数</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <tr>
+                        <td><strong>海外移民项目</strong></td>
+                        <td>10</td>
+                        <td>¥ 3,127,809.6</td>
+                        <td>¥ 1,200,976.4</td>
+                        <td>¥ 130,000</td>
+                        <td>¥ 0</td>
+                        <td>0</td>
+                        <td>1</td>
+                    </tr>
+                
+                    <tr>
+                        <td><strong>香港专才移民</strong></td>
+                        <td>6</td>
+                        <td>¥ 340,000</td>
+                        <td>¥ 340,000</td>
+                        <td>¥ 0</td>
+                        <td>¥ 0</td>
+                        <td>0</td>
+                        <td>0</td>
+                    </tr>
+                
+                    <tr>
+                        <td><strong>香港企业服务</strong></td>
+                        <td>55</td>
+                        <td>¥ 580,661</td>
+                        <td>¥ 557,343</td>
+                        <td>¥ 14,200</td>
+                        <td>¥ 12,213</td>
+                        <td>1</td>
+                        <td>35</td>
+                    </tr>
+                
+                    <tr>
+                        <td><strong>香港优才移民</strong></td>
+                        <td>3</td>
+                        <td>¥ 108,000</td>
+                        <td>¥ 108,000</td>
+                        <td>¥ 0</td>
+                        <td>¥ 0</td>
+                        <td>0</td>
+                        <td>0</td>
+                    </tr>
+                
+                    <tr>
+                        <td><strong>香港投资移民</strong></td>
+                        <td>41</td>
+                        <td>¥ 7,504,000</td>
+                        <td>¥ 7,353,724</td>
+                        <td>¥ 456,324</td>
+                        <td>¥ 0</td>
+                        <td>0</td>
+                        <td>13</td>
+                    </tr>
+                
+                    <tr>
+                        <td><strong>香港续签永居</strong></td>
+                        <td>18</td>
+                        <td>¥ 209,000</td>
+                        <td>¥ 209,000</td>
+                        <td>¥ 0</td>
+                        <td>¥ 0</td>
+                        <td>0</td>
+                        <td>5</td>
+                    </tr>
+                
+                    <tr>
+                        <td><strong>香港进修移民</strong></td>
+                        <td>26</td>
+                        <td>¥ 1,629,048</td>
+                        <td>¥ 1,653,548</td>
+                        <td>¥ 220,000</td>
+                        <td>¥ 125,500</td>
+                        <td>3</td>
+                        <td>18</td>
+                    </tr>
+                
+                    <tr>
+                        <td><strong>香港高才移民</strong></td>
+                        <td>50</td>
+                        <td>¥ 1,439,000</td>
+                        <td>¥ 1,431,000</td>
+                        <td>¥ 0</td>
+                        <td>¥ 0</td>
+                        <td>0</td>
+                        <td>23</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="footer">数据来源：内置示例 + 可上传Excel · 进度基于今年新合同净回款（不含往年）</div>
+    </div>
+
+    <script>
+        // ==================== 核心数据存储 ====================
+        let currentRows = [];
+
+        // ==================== 工具函数 ====================
+        function evaluateFormula(val) {
+            if (val === undefined || val === null) return 0;
+            if (typeof val === 'number') return val;
+            if (typeof val !== 'string') return 0;
+            let str = val.trim();
+            if (str.startsWith('=')) {
+                str = str.substring(1);
+                try {
+                    let parts = str.split('+');
+                    let sum = 0;
+                    for (let p of parts) {
+                        let num = parseFloat(p);
+                        if (isNaN(num)) return val;
+                        sum += num;
+                    }
+                    return sum;
+                } catch (e) { return val; }
+            }
+            let num = parseFloat(str);
+            return isNaN(num) ? 0 : num;
+        }
+
+        function findColIndex(headers, keywords) {
+            for (let kw of keywords) {
+                for (let i = 0; i < headers.length; i++) {
+                    let h = headers[i] ? String(headers[i]).trim() : '';
+                    if (h.includes(kw)) return i;
+                }
+            }
+            return -1;
+        }
+
+        function parseDate(dateVal) {
+            if (dateVal === undefined || dateVal === null || dateVal === '') return null;
+            if (dateVal instanceof Date) {
+                let y = dateVal.getFullYear();
+                let m = String(dateVal.getMonth() + 1).padStart(2, '0');
+                let d = String(dateVal.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+            if (typeof dateVal === 'number') {
+                const epoch = new Date(1899, 11, 30);
+                const d = new Date(epoch.getTime() + dateVal * 86400000);
+                let y = d.getFullYear();
+                let m = String(d.getMonth() + 1).padStart(2, '0');
+                let day = String(d.getDate()).padStart(2, '0');
+                if (y >= 2020) return `${y}-${m}-${day}`;
+                return null;
+            }
+            let str = String(dateVal).trim();
+            str = str.replace(/\s.*$/, '');
+            let match = str.match(/(\d{4})-(\d{2})-(\d{2})/);
+            if (match) return `${match[1]}-${match[2]}-${match[3]}`;
+            match = str.match(/(\d{4})\/(\d{2})\/(\d{2})/);
+            if (match) return `${match[1]}-${match[2]}-${match[3]}`;
+            match = str.match(/(\d{4})(\d{2})(\d{2})/);
+            if (match && match[1] >= 2020 && match[2] <= 12 && match[3] <= 31) {
+                return `${match[1]}-${match[2]}-${match[3]}`;
+            }
+            return null;
+        }
+
+        // ==================== 解析 Excel ====================
+        function parseExcelToRawRows(dataBuffer) {
+            const workbook = XLSX.read(dataBuffer, { type: 'array', cellDates: true });
+            let sheetName = '1-6月';
+            let sheet = workbook.Sheets[sheetName];
+            if (!sheet) {
+                sheetName = workbook.SheetNames[0];
+                sheet = workbook.Sheets[sheetName];
+            }
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true, dateNF: 'yyyy-mm-dd' });
+            if (!rows || rows.length < 2) return [];
+
+            const headers = rows[0].map(cell => (cell ? String(cell).trim() : ''));
+            const idxProj = findColIndex(headers, ['项目大类']);
+            const idxService = findColIndex(headers, ['服务项目']);
+            const idxContract = findColIndex(headers, ['合同金额']);
+            const idxReceived = findColIndex(headers, ['回款金额']);
+            const idxStatus = findColIndex(headers, ['状态']);
+            const idxIsOld = findColIndex(headers, ['是否关联往年合同']);
+            const idxContractNo = findColIndex(headers, ['合同编号']);
+            const idxReceivedDate = findColIndex(headers, ['回款日期']);
+            const idxRefund = findColIndex(headers, ['退款金额']);
+
+            let debugMsg = `📋 读取工作表: ${sheetName}\n`;
+            debugMsg += `📊 识别到的表头: ${headers.join(' | ')}\n`;
+            debugMsg += `🔍 列索引: 项目大类=${idxProj}, 回款金额=${idxReceived}, 回款日期=${idxReceivedDate}, 状态=${idxStatus}, 是否关联往年合同=${idxIsOld}\n`;
+
+            const rawRows = [];
+            let skipped = 0;
+            for (let i = 1; i < rows.length; i++) {
+                const row = rows[i];
+                if (!row || row.length === 0) continue;
+                let proj = (idxProj !== -1 && row[idxProj]) ? String(row[idxProj]).trim() : '';
+                if (proj === '' || /合计|总计|小计|序号|姓名|业务员|项目大类/i.test(proj)) {
+                    skipped++;
+                    continue;
+                }
+                let contractRaw = (idxContract !== -1) ? row[idxContract] : 0;
+                let receivedRaw = (idxReceived !== -1) ? row[idxReceived] : 0;
+                let contractAmt = evaluateFormula(contractRaw);
+                let received = evaluateFormula(receivedRaw);
+                if (isNaN(contractAmt)) contractAmt = 0;
+                if (isNaN(received)) received = 0;
+                if (contractAmt === 0 && received === 0) {
+                    skipped++;
+                    continue;
+                }
+                let service = (idxService !== -1 && row[idxService]) ? String(row[idxService]).trim() : '';
+                let status = (idxStatus !== -1 && row[idxStatus]) ? String(row[idxStatus]).trim() : '';
+                let isOld = (idxIsOld !== -1 && row[idxIsOld]) ? String(row[idxIsOld]).trim() : '';
+                let contractNo = (idxContractNo !== -1 && row[idxContractNo]) ? String(row[idxContractNo]).trim() : '';
+                let receivedDateRaw = (idxReceivedDate !== -1) ? row[idxReceivedDate] : '';
+                let refundRaw = (idxRefund !== -1) ? row[idxRefund] : 0;
+                let refund = evaluateFormula(refundRaw);
+                if (isNaN(refund)) refund = 0;
+
+                let receivedDate = '';
+                if (receivedDateRaw !== undefined && receivedDateRaw !== null && receivedDateRaw !== '') {
+                    let parsed = parseDate(receivedDateRaw);
+                    if (parsed) receivedDate = parsed;
+                }
+
+                let isOldFlag = (isOld === '是') ? '是' : '';
+                rawRows.push([proj, service, contractRaw, receivedRaw, status, isOldFlag, contractNo, receivedDate, refund]);
+            }
+
+            debugMsg += `✅ 有效数据行数: ${rawRows.length}，跳过 ${skipped} 行\n`;
+            debugMsg += `\n📌 前20行解析结果 (项目 | 回款金额 | 解析后日期 | 是否往年 | 退款):\n`;
+            for (let i = 0; i < Math.min(20, rawRows.length); i++) {
+                let row = rawRows[i];
+                debugMsg += `${i+1}. ${row[0]} | ${row[3]} | ${row[7]} | ${row[5]} | ${row[8]}\n`;
+            }
+
+            const debugContainer = document.getElementById('debugContainer');
+            debugContainer.style.display = 'block';
+            debugContainer.innerHTML = `<pre>${debugMsg}</pre>`;
+
+            return rawRows;
+        }
+
+        // ==================== 渲染看板 ====================
+        let monthlyChart = null;
+        let pieChart = null;
+
+        function renderDashboard(rows) {
+            if (!rows || !rows.length) {
+                document.getElementById('totalReceivedDisplay').innerHTML = '¥ 0';
+                document.getElementById('tailReceivedDisplay').innerHTML = '¥ 0';
+                document.getElementById('totalRefundDisplay').innerHTML = '¥ 0';
+                document.getElementById('progressFill').style.width = '0%';
+                document.getElementById('completionRate').innerHTML = '0%';
+                document.getElementById('overseasBlock').innerHTML = '';
+                document.getElementById('hkInvestmentBlock').innerHTML = '';
+                document.getElementById('cardsContainer').innerHTML = '<div style="text-align:center;padding:20px;color:#7c8ba0;">暂无数据</div>';
+                document.getElementById('tableBody').innerHTML = '<tr><td colspan="8">暂无数据</td></tr>';
+                if (monthlyChart) { monthlyChart.destroy();
+                    monthlyChart = null; }
+                if (pieChart) { pieChart.destroy();
+                    pieChart = null; }
+                return;
+            }
+
+            currentRows = rows;
+            try {
+                localStorage.setItem('dashboardData', JSON.stringify(rows));
+            } catch (e) { /* 忽略存储错误 */ }
+
+            const projectStats = new Map();
+            const monthlyReceivedMap = {};
+            const projectReceivedMap = {};
+            let totalNew = 0;
+            let totalTail = 0;
+            let totalRefundNew = 0;
+
+            for (let row of rows) {
+                const [proj, service, contractRaw, receivedRaw, status, isOld, contractNo, receivedDate, refund] = row;
+                let contractAmt = evaluateFormula(contractRaw);
+                let received = evaluateFormula(receivedRaw);
+                if (isNaN(contractAmt)) contractAmt = 0;
+                if (isNaN(received)) received = 0;
+                let netReceived = received - refund;
+
+                if (isOld !== '是') {
+                    totalRefundNew += refund;
+                }
+
+                if (isOld === '是') {
+                    totalTail += netReceived;
+                } else {
+                    totalNew += netReceived;
+                }
+
+                if (!projectStats.has(proj)) {
+                    projectStats.set(proj, {
+                        newSignCount: 0,
+                        newContractSum: 0,
+                        totalReceived: 0,
+                        tailReceived: 0,
+                        refundAmount: 0,
+                        refundCount: 0,
+                        approvedCount: 0
+                    });
+                }
+                const stat = projectStats.get(proj);
+                stat.totalReceived += netReceived;
+                stat.refundAmount += refund;
+                if (isOld === '是') {
+                    stat.tailReceived += netReceived;
+                } else if (contractAmt > 0) {
+                    if (proj === '香港投资移民' && service === '投资移民') {
+                        stat.newSignCount += 1;
+                        stat.newContractSum += contractAmt;
+                    } else if (proj !== '香港投资移民') {
+                        stat.newSignCount += 1;
+                        stat.newContractSum += contractAmt;
+                    }
+                }
+                if (status === '已退款') stat.refundCount += 1;
+                if (status === '已获批') stat.approvedCount += 1;
+
+                if (receivedDate && receivedDate.length >= 7) {
+                    const ym = receivedDate.substring(0, 7);
+                    if (!monthlyReceivedMap[ym]) monthlyReceivedMap[ym] = 0;
+                    monthlyReceivedMap[ym] += netReceived;
+                }
+                if (!projectReceivedMap[proj]) projectReceivedMap[proj] = 0;
+                projectReceivedMap[proj] += netReceived;
+            }
+
+            document.getElementById('totalReceivedDisplay').innerHTML = `¥ ${totalNew.toLocaleString()}`;
+            document.getElementById('tailReceivedDisplay').innerHTML = `¥ ${totalTail.toLocaleString()}`;
+            document.getElementById('totalRefundDisplay').innerHTML = `¥ ${totalRefundNew.toLocaleString()}`;
+
+            const TARGET = 25000000;
+            const percent = (totalNew / TARGET) * 100;
+            document.getElementById('progressFill').style.width = `${Math.min(percent, 100)}%`;
+            document.getElementById('completionRate').innerHTML = `${percent.toFixed(2)}%`;
+
+            const allTypes = Array.from(projectStats.keys()).sort();
+            const displayData = [];
+            for (let type of allTypes) {
+                const s = projectStats.get(type);
+                displayData.push({
+                    type,
+                    newSignCount: s.newSignCount,
+                    newContractAmount: s.newContractSum,
+                    totalReceived: s.totalReceived,
+                    tailReceived: s.tailReceived,
+                    refundAmount: s.refundAmount,
+                    refundCount: s.refundCount,
+                    approvedCount: s.approvedCount
+                });
+            }
+
+            // 月度条形图
+            const sortedMonths = Object.keys(monthlyReceivedMap).sort();
+            const monthlyLabels = sortedMonths;
+            const monthlyData = sortedMonths.map(m => monthlyReceivedMap[m]);
+
+            const ctxBar = document.getElementById('monthlyBarChart').getContext('2d');
+            if (monthlyChart) monthlyChart.destroy();
+            monthlyChart = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: monthlyLabels,
+                    datasets: [{
+                        label: '净回款金额 (元)',
+                        data: monthlyData,
+                        backgroundColor: 'rgba(42, 82, 152, 0.6)',
+                        borderColor: 'rgba(42, 82, 152, 1)',
+                        borderWidth: 1,
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { callback: (v) => v >= 10000 ? (v / 10000).toFixed(0) + '万' : v }
+                        }
+                    }
+                }
+            });
+
+            // 饼图
+            const pieLabels = [];
+            const pieData = [];
+            for (let [proj, amount] of Object.entries(projectReceivedMap)) {
+                if (amount > 0) {
+                    pieLabels.push(proj);
+                    pieData.push(amount);
+                }
+            }
+            const ctxPie = document.getElementById('projectPieChart').getContext('2d');
+            if (pieChart) pieChart.destroy();
+            pieChart = new Chart(ctxPie, {
+                type: 'pie',
+                data: {
+                    labels: pieLabels,
+                    datasets: [{
+                        data: pieData,
+                        backgroundColor: ['#2A5298', '#e68a2e', '#28a47e', '#c44569', '#3dc1d3', '#f3a683', '#574b90',
+                            '#f19066', '#3b3b98', '#fc5c65'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                boxWidth: 12,
+                                padding: 8,
+                                font: { size: 10 },
+                                generateLabels: function(chart) {
+                                    const data = chart.data;
+                                    if (data.labels.length && data.datasets.length) {
+                                        return data.labels.map((label, i) => ({
+                                            text: label.length > 8 ? label.substring(0, 6) + '..' : label,
+                                            fillStyle: data.datasets[0].backgroundColor[i],
+                                            hidden: false,
+                                            index: i
+                                        }));
+                                    }
+                                    return [];
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => {
+                                    let total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                    let pct = ((ctx.raw / total) * 100).toFixed(1);
+                                    return ctx.label + ': ¥' + ctx.raw.toLocaleString() + ' (' + pct + '%)';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 子项明细
+            function collectSubItems(projectType, excludeMainService = null) {
+                const subMap = new Map();
+                for (let row of rows) {
+                    let [proj, service, contractRaw, receivedRaw, status, isOld, , , refund] = row;
+                    if (proj !== projectType) continue;
+                    if (excludeMainService && service === excludeMainService) continue;
+                    let contractAmt = evaluateFormula(contractRaw);
+                    let received = evaluateFormula(receivedRaw);
+                    if (isNaN(contractAmt)) contractAmt = 0;
+                    if (isNaN(received)) received = 0;
+                    let netReceived = received - refund;
+                    if (isOld !== '是' && contractAmt > 0) {
+                        if (!subMap.has(service)) subMap.set(service, { service, signCount: 0, receivedAmount: 0 });
+                        let sub = subMap.get(service);
+                        sub.signCount += 1;
+                        sub.receivedAmount += netReceived;
+                    }
+                }
+                return Array.from(subMap.values()).filter(s => s.signCount > 0);
+            }
+
+            function renderCard(item) {
+                return `
+                        <div class="card">
+                            <div class="card-header">
+                                <div class="project-name"><i class="fas fa-folder-open"></i> ${item.type}</div>
+                                <div class="badge-count">新签 ${item.newSignCount} 单</div>
+                            </div>
+                            <div class="stats-body">
+                                <div class="stat-row"><span class="stat-label">当年签约金额</span><span class="stat-number">¥ ${item.newContractAmount.toLocaleString()}</span></div>
+                                <div class="stat-row"><span class="stat-label">净回款金额</span><span class="stat-number">¥ ${item.totalReceived.toLocaleString()}</span></div>
+                                <div class="stat-row"><span class="stat-label">往年合同回款</span><span class="stat-number">¥ ${item.tailReceived.toLocaleString()}</span></div>
+                                <div class="stat-row"><span class="stat-label">退款金额</span><span class="stat-number">¥ ${item.refundAmount.toLocaleString()}</span></div>
+                                <div class="refund-approved">
+                                    <span class="refund">退单 ${item.refundCount}</span>
+                                    <span class="approved">获批 ${item.approvedCount}</span>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+            }
+
+            function renderSubGrid(subData, title) {
+                if (!subData.length) return '';
+                return `
+                        <div class="sub-detail">
+                            <div class="sub-title"><i class="fas fa-th-large"></i> ${title}</div>
+                            <div class="sub-card-grid">
+                                ${subData.map(sub => `
+                                        <div class="sub-item-card">
+                                            <div class="sub-item-name">${sub.service}</div>
+                                            <div class="sub-item-stats">
+                                                <span>新签单数</span>
+                                                <span>${sub.signCount}</span>
+                                            </div>
+                                            <div class="sub-item-stats">
+                                                <span>净回款</span>
+                                                <span>¥ ${sub.receivedAmount.toLocaleString()}</span>
+                                            </div>
+                                        </div>
+                                    `).join('')}
+                            </div>
+                        </div>
+                    `;
+            }
+
+            const overseasItem = displayData.find(d => d.type === '海外移民项目');
+            document.getElementById('overseasBlock').innerHTML = overseasItem ? renderCard(overseasItem) + renderSubGrid(
+                collectSubItems('海外移民项目'), '海外移民子类明细') : '';
+            const hkItem = displayData.find(d => d.type === '香港投资移民');
+            document.getElementById('hkInvestmentBlock').innerHTML = hkItem ? renderCard(hkItem) + renderSubGrid(
+                collectSubItems('香港投资移民', '投资移民'), '香港投资移民子类明细') : '';
+
+            const otherItems = displayData.filter(d => d.type !== '海外移民项目' && d.type !== '香港投资移民');
+            document.getElementById('cardsContainer').innerHTML = otherItems.map(renderCard).join('');
+
+            document.getElementById('tableBody').innerHTML = displayData.map(item => `
+                    <tr>
+                        <td><strong>${item.type}</strong></td>
+                        <td>${item.newSignCount}</td>
+                        <td>¥ ${item.newContractAmount.toLocaleString()}</td>
+                        <td>¥ ${item.totalReceived.toLocaleString()}</td>
+                        <td>¥ ${item.tailReceived.toLocaleString()}</td>
+                        <td>¥ ${item.refundAmount.toLocaleString()}</td>
+                        <td>${item.refundCount}</td>
+                        <td>${item.approvedCount}</td>
+                    </tr>
+                `).join('');
+        }
+
+        // ==================== 导出含数据HTML ====================
+        function exportHTMLWithData() {
+            if (!currentRows || currentRows.length === 0) {
+                alert('暂无数据可导出，请先上传Excel。');
+                return;
+            }
+            let htmlContent = document.documentElement.outerHTML;
+            const dataStr = JSON.stringify(currentRows);
+            const newFunc = `function getSampleData() {\n    return ${dataStr};\n}`;
+            htmlContent = htmlContent.replace(/function getSampleData\(\)\s*\{\s*return\s*\[[\s\S]*?\];\s*\}/, newFunc);
+
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = '合同回款看板_含数据.html';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(link.href);
+        }
+
+        // ==================== 内置示例数据 ====================
+        function getSampleData() {
+    return [["香港进修移民","硕士常规",38000,38000,"已获批","","SO.20260104001","2026-01-02",0],["海外移民项目","美国EB-1A","",100000,"已获批","是","SO.20250220004","2026-01-03",0],["香港投资移民","投资移民",198000,198000,"已获批","","SO.20260105002","2026-01-04",0],["香港企业服务","股份转让",1590,1590,"已获批","","SO.20250905007","2026-01-05",0],["香港专才移民","专才",80000,80000,"执行中","","SO.20260117003","2026-01-07",0],["香港投资移民","投资移民",190000,190000,"已获批","","SO.20260109002","2026-01-07",0],["香港企业服务","注册+开户",20800,20800,"执行中","","SO.20260525007","2026-01-08",0],["香港企业服务","香港企业服务",19800,19800,"已获批","","SO.20260113003","2026-01-08",0],["香港投资移民","投资移民",183000,183000,"已获批","","SO.20260112002","2026-01-12",0],["香港企业服务","注册+开户",20800,20800,"已获批","","SO.20260113002","2026-01-12",0],["香港续签永居","香港永居",20000,20000,"执行中","","SO.20260114001","2026-01-12",0],["香港高才移民","高才A",36000,36000,"已获批","","SO.20260401003","2026-01-15",0],["香港企业服务","年审",7000,7000,"已获批","","SO.20250826003-01","2026-01-15",0],["香港企业服务","变更香港地址",800,800,"已获批","","SO.20260117004","2026-01-15",0],["香港续签永居","高才签证续签",10000,10000,"已获批","","SO.20260119001","2026-01-16",0],["海外移民项目","圣基茨",146179.4,146179.4,"执行中","","SO.20260116002","2026-01-16",0],["香港进修移民","专升本",70000,50000,"已退款","","SO.20260129003","2026-01-16",50000],["香港进修移民","硕士常规",38000,38000,"已获批","","SO.20260120001","2026-01-20",0],["香港高才移民","高才A",36000,36000,"已获批","","SO.20260120002","2026-01-20",0],["香港进修移民","硕士保录",100000,100000,"执行中","","SO.20260127003","2026-01-23",0],["香港进修移民","专升本",85000,85000,"已退款","","SO.20260126004","2026-01-23",42500],["香港优才移民","优才",36000,36000,"执行中","","SO.20260126003","2026-01-23",0],["香港高才移民","高才A",36000,36000,"执行中","","SO.20260126002","2026-01-23",0],["香港进修移民","硕士常规",34048,34048,"已获批","","SO.20260129002","2026-01-22",0],["香港高才移民","高才A",36000,36000,"已获批","","SO.20260126005","2026-01-20",0],["香港高才移民","高才A",16000,16000,"已获批","","SO.20260127004","2026-01-21",0],["香港高才移民","高才A",16000,16000,"已获批","","SO.20260127005","2026-01-21",0],["香港续签永居","受养人办理",5000,5000,"已获批","","SO.20260202004","2026-01-29",0],["香港高才移民","高才A",36000,36000,"已获批","","SO.20260126001","2026-01-21",0],["香港企业服务","注册+开户","",14200,"已获批","是","SO.20250326001","2026-01-16",0],["香港高才移民","高才A",36000,36000,"已获批","","SO.20260127002","2026-01-27",0],["香港投资移民","投资移民",168000,168000,"执行中","","SO.20260127008","2026-01-27",0],["香港进修移民","硕士常规",38000,38000,"已获批","","SO.20260127009","2026-01-27",0],["香港企业服务","强积金",4000,4000,"已获批","","SO.20251126001","2026-01-27",0],["香港投资移民","马税",20000,20000,"已获批","","SO.20260202003","2026-01-28",0],["香港企业服务","转股",3500,3500,"已获批","","SO.20251216005","2026-01-29",0],["香港投资移民","投资移民",158000,158000,"执行中","","SO.20260202002","2026-01-29",0],["香港高才移民","高才A",26000,26000,"执行中","","SO.20260130003","2026-01-29",0],["海外移民项目","葡萄牙",228108,44630,"执行中","","SO.20260211009","2026-01-30",0],["香港投资移民","投资移民",168000,168000,"执行中","","SO.20260204002","2026-01-30",0],["香港高才移民","高才B",8000,8000,"已获批","","SO.20260313003","2026-02-02",0],["香港企业服务","企业服务",800,800,"已获批","","SO.20251224002","2026-02-03",0],["香港企业服务","做账审计",21600,21600,"已获批","","SO.20260204001","2026-02-03",0],["香港企业服务","BVI+开曼+注册公司",54600,27300,"执行中","","SO.20230714001","2026-02-04",0],["香港续签永居","香港永居",20000,20000,"执行中","","SO.20260205002","2026-02-05",0],["香港高才移民","高才A",30000,30000,"已获批","","SO.20231116001","2026-02-05",0],["海外移民项目","圣基茨",539322,17810,"执行中","","SO.20260205001","2026-02-05",0],["香港投资移民","投资移民",178000,89000,"执行中","","SO.20260206001","2026-02-06",0],["香港高才移民","高才B",16000,16000,"已获批","","SO.20260206004","2026-02-06",0],["香港投资移民","投资移民",198000,198000,"已获批","","SO.20260206003","2026-02-06",0],["香港进修移民","硕士保录",100000,50000,"已获批","","SO.20241106001","2026-02-06",0],["香港企业服务","银行开户",12000,12000,"已获批","","SO.20260306001","2026-02-09",0],["海外移民项目","葡萄牙基金","",30000,"执行中","是","SO.20250808002","2026-02-10",0],["香港高才移民","高才A",36000,36000,"已获批","","SO.20260210002","2026-02-10",0],["海外移民项目","土耳其",591900,26715,"执行中","","SO.20260211012","2026-02-11",0],["香港企业服务","企业服务","",1995,"已获批","","SO.20260313001","2026-02-12",0],["香港进修移民","硕士保录","",40000,"已获批","是","SO.20250730001","2026-02-25",0],["香港进修移民","硕士常规",38000,38000,"已获批","","SO.20260225002","2026-02-25",0],["香港企业服务","企业服务年审",6300,6300,"已获批","","SO.20260226003","2026-02-26",0],["香港续签永居","高才签证续签",10000,10000,"已获批","","SO.20251028009","2026-02-26",0],["香港高才移民","高才A",36000,36000,"已获批","","SO.20260306002","2026-02-27",0],["香港企业服务","开对公账户",12000,12000,"执行中","","SO.20260303002","2026-03-03",0],["香港续签永居","高才签证续签",15000,15000,"已获批","","SO.20260305001","2026-03-04",0],["香港高才移民","高才B",16000,16000,"已获批","","SO.20260311002","2026-03-10",0],["香港进修移民","硕士常规",38000,38000,"执行中","","SO.20260311001","2026-03-10",0],["香港进修移民","硕士常规",38000,38000,"已获批","","SO.20260312003","2026-03-11",0],["香港高才移民","高才A",36000,36000,"执行中","","SO.20260312002","2026-03-12",0],["香港企业服务","年审报税",10000,10000,"已获批","","SO.20250826003-02","2026-03-12",0],["香港投资移民","投资移民",198000,198000,"执行中","","SO.20260316001","2026-03-12",0],["香港进修移民","硕士保录",100000,100000,"已获批","","SO.20260313004","2026-03-13",0],["香港企业服务","BUD",10000,10000,"已获批","","SO.20260319003","2026-03-17",0],["香港投资移民","投资移民",168000,168000,"执行中","","SO.20260318001","2026-03-18",0],["香港续签永居","高才签证续签",10000,10000,"执行中","","SO.20260318002","2026-03-18",0],["香港企业服务","BVI公司注册",25000,25000,"已获批","","SO.20260320001","2026-03-18",0],["香港续签永居","高才签证续签",10000,10000,"执行中","","SO.20260319004","2026-03-18",0],["香港企业服务","年审+强积金+做账",13100,13100,"已获批","","SO.20260320002","2026-03-19",0],["香港进修移民","硕士常规",38000,38000,"已获批","","SO.20260320003","2026-03-19",0],["香港高才移民","高才A",30000,30000,"已获批","","SO.20260320006","2026-03-19",0],["香港企业服务","年审",6300,6300,"已获批","","SO.20260320008","2026-03-20",0],["香港投资移民","投资移民","",100000,"已获批","是","SO.20250411002","2026-03-20",0],["香港进修移民","硕士常规",38000,38000,"已获批","","SO.20260324003","2026-03-20",0],["香港投资移民","投资移民",138000,41400,"已获批","","SO.20260429002","2026-03-23",0],["香港企业服务","做账+审计",6300,6300,"已获批","","SO.20260324002","2026-03-24",0],["香港企业服务","企业服务",5000,5000,"已获批","","SO.20260401002","2026-03-24",0],["香港投资移民","投资移民",198000,198000,"执行中","","SO.20260325004","2026-03-25",0],["香港投资移民","投资移民",168000,168000,"执行中","","SO.20260324001","2026-03-24",0],["香港投资移民","投资移民",151000,151000,"执行中","","SO.20260325002","2026-03-24",0],["香港企业服务","注册+开户",18720,18720,"已获批","","SO.20260325005","2026-03-25",0],["香港企业服务","开户",10800,10800,"已获批","","SO.20260327001","2026-03-26",0],["香港高才移民","高才A",36000,36000,"已获批","","SO.20260401007","2026-03-26",0],["香港高才移民","高才A",36000,36000,"已获批","","SO.20260331001","2026-03-27",0],["香港高才移民","高才A",36000,36000,"已获批","","SO.20260327002","2026-03-27",0],["香港进修移民","硕士常规",38000,38000,"执行中","","SO.20260401001","2026-03-30",0],["香港高才移民","高才A",16000,16000,"已获批","","SO.20260331002","2026-03-30",0],["香港投资移民","投资移民",168000,168000,"执行中","","SO.20260330002","2026-03-30",0],["香港进修移民","硕士保录","",50000,"已获批","是","SO.20250904003","2026-03-31",0],["香港专才移民","专才",60000,60000,"执行中","","SO.20260421002","2026-04-01",0],["香港高才移民","高才B",16000,16000,"执行中","","SO.20260413002","2026-04-01",0],["香港高才移民","高才A",36000,36000,"已获批","","SO.20260401006","2026-04-01",0],["香港高才移民","高才A",36000,36000,"执行中","","SO.20260402003","2026-04-02",0],["香港投资移民","投资移民","",134000,"已获批","是","SO.20251218009","2026-04-02",0],["香港高才移民","高才A",16000,16000,"执行中","","SO.20260403001","2026-04-02",0],["香港高才移民","高才A",36000,36000,"执行中","","SO.20260415003","2026-04-03",0],["香港企业服务","年审",6300,6300,"已获批","","SO.20250516004","2026-04-03",0],["香港投资移民","投资移民",238000,238000,"执行中","","SO.20260408005","2026-04-07",0],["香港进修移民","硕士常规",38000,38000,"执行中","","SO.20260409001","2026-04-07",0],["香港进修移民","硕士保录",150000,150000,"已获批","","SO.20260409003","2026-04-09",0],["香港企业服务","年审+做账审计+薪俸税+强积金+做账审计",23888,23888,"执行中","","SO.20260408003","2026-04-07",0],["香港高才移民","高才A",36000,36000,"执行中","","SO.20260408002","2026-04-08",0],["香港企业服务","改地址",800,800,"已获批","","SO.20260409005","2026-04-09",0],["香港企业服务","注册",8800,8800,"已获批","","SO.20260414004","2026-04-10",0],["香港投资移民","投资移民",168000,100000,"执行中","","SO.20260413001","2026-04-10",0],["香港投资移民","几内亚比绍",50000,50000,"已获批","","SO.20260410004","2026-04-10",0],["香港投资移民","投资移民",198000,198000,"执行中","","SO.20260416004","2026-04-13",0],["香港企业服务","注册",8800,8800,"已退款","","SO.20260414002","2026-04-13",8800],["香港高才移民","高才B",16000,16000,"已获批","","SO.20260415001","2026-04-14",0],["香港进修移民","硕士常规",38000,38000,"执行中","","SO.20260416005","2026-04-15",0],["香港续签永居","高才签证续签",10000,10000,"执行中","","SO.20260416002","2026-04-15",0],["香港优才移民","优才",36000,36000,"执行中","","SO.20260423001","2026-04-17",0],["香港进修移民","硕士保录","",50000,"已获批","是","SO.20241106001","2026-04-17",0],["香港进修移民","硕士常规",38000,38000,"执行中","","SO.20260421001","2026-04-20",0],["香港投资移民","投资移民",238000,119000,"执行中","","SO.20260423004","2026-04-22",0],["香港高才移民","高才B",16000,16000,"已获批","","SO.20260423002","2026-04-22",0],["香港企业服务","做账审计",21000,21000,"已获批","","SO.20260525003","2026-04-23",0],["香港高才移民","高才B",16000,16000,"执行中","","SO.20260428004","2026-04-24",0],["香港专才移民","专才",60000,60000,"执行中","","S20230204","2026-04-27",0],["香港进修移民","硕士保录","",30000,"已获批","是","SO.20251222004","2026-04-27",0],["香港进修移民","硕士保录",140000,140000,"执行中","","SO.20260429003","2026-04-27",0],["香港投资移民","投资移民",183000,183000,"执行中","","SO.20260427001","2026-04-27",0],["海外移民项目","土耳其",574075,30310,"执行中","","SO.20260507006","2026-04-28",0],["香港进修移民","硕士保录",150000,150000,"执行中","","SO.20260429004","2026-04-27",0],["香港高才移民","高才A",36000,36000,"已获批","","SO.20260428001","2026-04-28",0],["香港企业服务","年审",6300,6300,"已获批","","SO.20260429006","2026-04-28",3413],["香港企业服务","注册",8800,8800,"已获批","","SO.20260511002","2026-04-29",0],["香港进修移民","硕士常规",38000,38000,"已退款","","SO.20260507005","2026-04-30",33000],["香港企业服务","做账审计",2800,2800,"已获批","","SO.20260529003","2026-04-30",0],["香港投资移民","投资移民","",96000,"已获批","","SO.20260429002","2026-04-30",0],["海外移民项目","土耳其","",165194,"执行中","","SO.20260507006","2026-05-01",0],["香港高才移民","高才A",31000,31000,"已获批","","SO.20260507002","2026-05-06",0],["香港专才移民","专才",40000,40000,"执行中","","SO.20260507003","2026-05-06",0],["香港企业服务","注册+开户",19800,19800,"执行中","","SO.20260526001","2026-05-08",0],["香港企业服务","变更经营范围",500,500,"已获批","","SO.20260509007","2026-05-08",0],["香港企业服务","年审+无运营做账审计",7950,7950,"已获批","","SO.20260509008","2026-05-09",0],["香港企业服务","审计无运营审计报告",2800,2800,"已获批","","SO.20260511001","2026-05-09",0],["香港续签永居","续签",9000,9000,"已获批","","SO.20260509006","2026-05-09",0],["香港进修移民","硕士常规",30000,30000,"已获批","","","2026-05-10",0],["香港企业服务","注册",8800,8800,"已获批","","SO.20260513001","2026-05-12",0],["香港投资移民","投资移民",163000,163000,"执行中","","SO.20260513002","2026-05-12",0],["香港续签永居","永居",25000,25000,"执行中","","SO.20260514004","2026-05-13",0],["香港进修移民","硕士保录",100000,100000,"已获批","","SO.20260514002","2026-05-13",0],["香港高才移民","高才A",36000,36000,"执行中","","SO.20260601001","2026-05-18",0],["香港高才移民","高才A",40000,40000,"执行中","","SO.20260521007","2026-05-18",0],["香港投资移民","投资移民","",46324,"已获批","是","SO.20251211001","2026-05-18",0],["香港续签永居","高才续签",10000,10000,"执行中","","SO.20260521006","2026-05-18",0],["海外移民项目","瓦努阿图",187906,17406,"执行中","","SO.20260520001","2026-05-19",0],["香港企业服务","强积金",4000,4000,"执行中","","SO.20260521002","2026-05-19",0],["香港企业服务","年审",6300,6300,"执行中","","SO.20260527002","2026-05-19",0],["香港投资移民","投资移民",178000,178000,"执行中","","SO.20260522002","2026-05-21",0],["香港优才移民","优才",36000,36000,"执行中","","SO.20260521004","2026-05-21",0],["香港高才移民","高才A",36000,36000,"执行中","","SO.20260521005","2026-05-21",0],["香港续签永居","受养人办理",5000,5000,"执行中","","SO.20260522005","2026-05-22",0],["香港进修移民","硕士保录","",50000,"已获批","是","SO.20250901001","2026-05-26",0],["香港企业服务","注册",8800,8800,"已获批","","SO.20250211001","2026-05-26",0],["海外移民项目","瓦努阿图",208366,17406,"执行中","","SO.20260525010","2026-05-26",0],["香港高才移民","高才A",16000,16000,"执行中","","SO.20260604003","2026-05-26",0],["香港投资移民","投资移民",198000,198000,"执行中","","SO.20260528002","2026-05-27",0],["香港高才移民","高才B",16000,16000,"执行中","","SO.20260529008","2026-05-27",0],["香港企业服务","注册",8800,8800,"执行中","","SO.20260528001","2026-05-27",0],["香港投资移民","投资移民",190000,100000,"执行中","","SO.20260529009","2026-05-28",0],["香港高才移民","高才A",36000,36000,"执行中","","SO.20260529005","2026-05-29",0],["香港续签永居","专才续签",10000,10000,"执行中","","SO.20260529006","2026-05-29",0],["海外移民项目","土耳其","",344155,"执行中","","SO.20260507006","2026-05-26",0],["香港投资移民","投资移民",228000,228000,"执行中","","SO.20260602002","2026-05-29",0],["香港企业服务","年审",6300,6300,"执行中","","SO.20260529010","2026-05-29",0],["香港高才移民","高才A",16000,8000,"执行中","","SO.20260602001","2026-06-01",0],["海外移民项目","土耳其基金","",34416,"执行中","","SO.20260507006","2026-06-01",0],["香港投资移民","投资移民",198000,110000,"执行中","","SO.20260603004","2026-06-01",0],["香港高才移民","高才A",26000,26000,"执行中","","SO.20260603002","2026-06-02",0],["香港投资移民","投资移民",188000,188000,"执行中","","SO.20260602003","2026-06-02",0],["香港高才移民","高才A",36000,36000,"执行中","","SO.20260602004","2026-06-02",0],["香港高才移民","高才A",36000,36000,"执行中","","SO.20260603001","2026-06-02",0],["香港企业服务","薪俸税",1200,1200,"执行中","","SO.20260527002","2026-06-03",0],["香港进修移民","硕士常规",38000,38000,"执行中","","SO.20260603003","2026-06-03",0],["香港企业服务","注册+开户",20800,20800,"执行中","","SO.20260603005","2026-06-03",0],["香港进修移民","硕士常规",38000,38000,"执行中","","","2026-06-03",0],["香港投资移民","投资移民",163000,163000,"执行中","","","2026-06-04",0],["香港企业服务","香港公司注销",3600,3600,"执行中","","SO.20250718003","2026-06-04",0],["香港企业服务","做账报税",23313,23313,"执行中","","","2026-06-04",0],["香港投资移民","投资移民",148000,148000,"执行中","","","2026-06-04",0],["香港投资移民","投资移民",183000,183000,"执行中","","","2026-06-04",0],["海外移民项目","土耳其基金",581499,189357,"执行中","","","2026-06-04",0],["香港投资移民","投资移民",153000,153000,"执行中","","","2026-06-05",0],["香港投资移民","投资移民","",101000,"已获批","是","","2026-06-05",0],["香港投资移民","投资移民",168000,168000,"执行中","","","2026-06-09",0],["香港企业服务","律师公证+董事变更",10900,10900,"执行中","","","2026-06-09",0],["香港投资移民","投资移民",190000,190000,"执行中","","","2026-06-09",0],["香港投资移民","投资移民","",75000,"已获批","是","","2026-06-09",0],["海外移民项目","泰国精英签证",20000,20000,"执行中","","","2026-06-09",0],["香港高才移民","高才B",16000,16000,"执行中","","","2026-06-10",0],["香港高才移民","高才A",36000,36000,"执行中","","","2026-06-10",0],["香港投资移民","投资移民",198000,198000,"执行中","","","2026-06-11",0],["香港专才移民","专才",40000,40000,"执行中","","","2026-06-11",0],["香港高才移民","高才B",16000,16000,"执行中","","","2026-06-11",0],["香港企业服务","年审",6300,6300,"执行中","","","2026-06-11",0],["香港续签永居","IANG续签",10000,10000,"执行中","","","2026-06-12",0],["香港企业服务","开户",11000,11000,"执行中","","","2026-06-12",0],["香港投资移民","投资移民",168000,168000,"执行中","","","2026-06-15",0],["香港企业服务","年审",6300,6300,"执行中","","","2026-06-10",0],["香港高才移民","高才A",36000,36000,"执行中","","","2026-06-15",0],["香港高才移民","高才A",36000,36000,"执行中","","","2026-06-15",0],["香港续签永居","续签",15000,15000,"执行中","","","2026-06-16",0],["香港企业服务","财务报表+强积金",6800,6800,"执行中","","","2026-06-16",0],["香港续签永居","续签",10000,10000,"执行中","","","2026-06-17",0],["香港投资移民","投资移民",183000,40000,"执行中","","","2026-06-22",0],["香港投资移民","投资移民","",89000,"执行中","","","2026-06-23",0],["香港企业服务","办公室租赁",2000,2000,"已获批","","","2026-06-24",0],["香港投资移民","投资移民",193000,115000,"执行中","","","2026-06-25",0],["香港专才移民","专才",60000,60000,"执行中","","","2026-06-25",0],["香港企业服务","注册+强积金",11800,11800,"执行中","","","2026-06-25",0],["香港高才移民","高才",36000,36000,"执行中","","","2026-06-25",0],["香港企业服务","深圳公司地址续签",3500,3500,"执行中","","","2026-06-25",0],["香港企业服务","注册+开户",20800,20800,"执行中","","","2026-06-29",0],["香港投资移民","投资移民",198000,198000,"执行中","","","2026-06-27",0],["香港续签永居","优才续签",5000,5000,"执行中","","","2026-06-29",0],["香港投资移民","投资移民",183000,183000,"执行中","","","2026-06-29",0],["香港投资移民","投资移民",188000,188000,"执行中","","","2026-06-29",0],["香港投资移民","投资移民",190000,100000,"执行中","","","2026-06-29",0],["海外移民项目","新加坡自雇",50454.2,17398,"执行中","","","2026-06-29",0],["香港高才移民","高才",36000,36000,"执行中","","","2026-06-30",0],["香港高才移民","高才",36000,36000,"执行中","","","2026-06-30",0]];
+}
+
+        // ==================== 文件上传 ====================
+        function handleUpload(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const rows = parseExcelToRawRows(e.target.result);
+                    if (rows.length === 0) {
+                        alert('未识别到有效数据，请确保工作表包含“项目大类”、“回款金额”、“回款日期”等列。');
+                    } else {
+                        renderDashboard(rows);
+                        document.getElementById('fileStatus').innerHTML =
+                            `<i class="fas fa-check-circle"></i> 已同步: ${file.name} (${rows.length} 条记录)`;
+                    }
+                } catch (err) {
+                    console.error(err);
+                    document.getElementById('debugContainer').style.display = 'block';
+                    document.getElementById('debugContainer').innerHTML =
+                        `<pre style="color:#c2410c;">❌ 解析错误: ${err.message}\n${err.stack}</pre>`;
+                    alert('解析失败，请查看调试区详细信息。');
+                }
+            };
+            reader.onerror = function() {
+                alert('文件读取失败，请重试。');
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        document.getElementById('excelInput').addEventListener('change', (e) => {
+            if (e.target.files[0]) handleUpload(e.target.files[0]);
+            e.target.value = '';
+        });
+
+        document.getElementById('exportBtn').addEventListener('click', exportHTMLWithData);
+
+        // ==================== 初始化（优先读取本地存储） ====================
+        let initialData = null;
+        const stored = localStorage.getItem('dashboardData');
+        if (stored) {
+            try {
+                initialData = JSON.parse(stored);
+                document.getElementById('fileStatus').innerHTML =
+                    `<i class="fas fa-database"></i> 从本地缓存恢复 (${initialData.length} 条记录)`;
+            } catch (e) { initialData = null; }
+        }
+        if (!initialData) {
+            initialData = getSampleData();
+            document.getElementById('fileStatus').innerHTML = '<i class="fas fa-database"></i> 已加载示例数据，上传新文件可覆盖';
+        }
+        renderDashboard(initialData);
+    </script>
+
+</body></html>
